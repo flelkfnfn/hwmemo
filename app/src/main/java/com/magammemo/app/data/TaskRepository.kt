@@ -33,7 +33,11 @@ class TaskRepository(
             title = normalizedTitle,
             dueAt = dueAt,
             conditions = conditions.map(String::trim).filter(String::isNotEmpty).distinct(),
-            extraReminders = DeadlineRules.offsets(extraReminders).filterNot { it == DeadlineRules.DAY_MINUTES },
+            extraReminders = DeadlineRules.offsets(
+                extraReminders + listOfNotNull(
+                    DeadlineRules.fallbackReminder(dueAt, extraReminders, System.currentTimeMillis()),
+                ),
+            ).filterNot { it in DeadlineRules.FIXED_REMINDERS },
         )
         if (previous == null) {
             val newId = dao.insert(next)
@@ -94,7 +98,10 @@ class TaskRepository(
     ) = writes.withLock {
         val task = dao.find(id) ?: return@withLock
         val now = System.currentTimeMillis()
-        if (task.isDone || task.dueAt == null || now !in scheduledAt until task.dueAt) return@withLock
+        if (task.isDone || task.dueAt == null || now < scheduledAt) return@withLock
+        // 마감 전 알림은 마감이 지나면 버리고, 정각 알림은 늦게 깨어나도 1시간까지는 보여준다.
+        val latest = if (minutes == DeadlineRules.DUE_MINUTES) task.dueAt + LATE_DUE_MILLIS else task.dueAt - 1
+        if (now > latest) return@withLock
         if (DeadlineRules.reminders(task.dueAt, task.extraReminders, now).any {
                 it.minutesBefore == minutes && it.at == scheduledAt
             }) {
@@ -113,5 +120,7 @@ class TaskRepository(
         onTasksChanged()
     }
 }
+
+private const val LATE_DUE_MILLIS = 60 * 60_000L
 
 data class TaskChange(val before: Task, val after: Task?)

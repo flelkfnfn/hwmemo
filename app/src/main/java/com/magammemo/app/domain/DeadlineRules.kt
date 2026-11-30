@@ -15,12 +15,24 @@ data class TaskGroups(
     val completed: List<Task> = emptyList(),
 )
 
+/** 마감이 얼마나 급한지. 화면에서 색을 고를 때 쓴다. */
+enum class Urgency { OVERDUE, TODAY, SOON, LATER, UNDATED, DONE }
+
 data class Reminder(val minutesBefore: Int, val at: Long, val isPast: Boolean)
 
 data class TaskReminder(val task: Task, val reminder: Reminder)
 
 object DeadlineRules {
     const val DAY_MINUTES = 1440
+
+    /** 마감 시각 정각 알림. */
+    const val DUE_MINUTES = 0
+
+    /** 항상 울리는 기본 알림. 저장하지 않는다. */
+    val FIXED_REMINDERS = setOf(DAY_MINUTES, DUE_MINUTES)
+
+    /** 남은 알림이 없을 때 자동으로 더하는 후보. 앞쪽부터 아직 울릴 수 있는 것을 고른다. */
+    private val FALLBACK_REMINDERS = listOf(180, 60, 30, 10)
     private const val MINUTE_MILLIS = 60_000L
     private val dateFormat = DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
     private val deadlineFormat = DateTimeFormatter.ofPattern("M월 d일 (E) HH:mm", Locale.KOREAN)
@@ -45,11 +57,36 @@ object DeadlineRules {
         return if (days == 0L) "D-DAY" else "D-$days"
     }
 
+    fun urgency(task: Task, now: Long, zone: ZoneId): Urgency {
+        val due = task.dueAt
+        return when {
+            task.isDone -> Urgency.DONE
+            due == null -> Urgency.UNDATED
+            due < now -> Urgency.OVERDUE
+            else -> when (ChronoUnit.DAYS.between(date(now, zone), date(due, zone))) {
+                0L -> Urgency.TODAY
+                1L, 2L -> Urgency.SOON
+                else -> Urgency.LATER
+            }
+        }
+    }
+
     fun remaining(dueAt: Long?, now: Long): String? =
         dueAt?.takeIf { it >= now }?.let { duration((it - now) / MINUTE_MILLIS) }
 
     fun offsets(extra: List<Int>): List<Int> =
-        (extra.asSequence().filter { it > 0 } + DAY_MINUTES).distinct().sortedDescending().toList()
+        (extra.asSequence().filter { it > 0 } + FIXED_REMINDERS).distinct().sortedDescending().toList()
+
+    /**
+     * 마감 전에 울릴 알림(정각 제외)이 하나도 남지 않았으면 자동으로 더할 알림(분)을 돌려준다.
+     * 예: 오늘 23:59 마감을 오후에 기록하면 "하루 전"은 이미 지났으므로 3시간 전 알림을 더한다.
+     */
+    fun fallbackReminder(dueAt: Long?, extra: List<Int>, now: Long): Int? {
+        if (dueAt == null || dueAt <= now) return null
+        val hasFuture = offsets(extra).any { it > DUE_MINUTES && dueAt - it * MINUTE_MILLIS > now }
+        if (hasFuture) return null
+        return FALLBACK_REMINDERS.firstOrNull { dueAt - it * MINUTE_MILLIS > now }
+    }
 
     fun reminders(dueAt: Long?, extra: List<Int>, now: Long): List<Reminder> {
         if (dueAt == null) return emptyList()
@@ -80,6 +117,7 @@ object DeadlineRules {
         if (at == null) "기한 미정" else deadlineFormat.format(Instant.ofEpochMilli(at).atZone(zone))
 
     fun reminderLabel(minutes: Int): String = when {
+        minutes == DUE_MINUTES -> "정각"
         minutes % DAY_MINUTES == 0 -> "${minutes / DAY_MINUTES}일 전"
         minutes % 60 == 0 -> "${minutes / 60}시간 전"
         else -> "${minutes}분 전"

@@ -1,6 +1,28 @@
 package com.magammemo.app.ui.editor
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.magammemo.app.ui.theme.Spacing
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -95,24 +117,49 @@ fun EditorSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).imePadding()) {
-            Text(if (state.taskId == null) "과제 추가" else "과제 수정", style = MaterialTheme.typography.titleLarge)
+        Row(
+            Modifier.fillMaxWidth().padding(start = Spacing.xl, end = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (state.taskId == null) "과제 추가" else "과제 수정",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.taskId != null) {
+                IconButton(onClick = onDelete, enabled = !state.busy) {
+                    Icon(Icons.Default.Delete, contentDescription = "삭제", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.xl)
+                .imePadding(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
             OutlinedTextField(
                 value = state.title,
                 onValueChange = onTitle,
                 label = { Text("제목") },
+                placeholder = { Text("예: 자료구조 과제 3") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(titleFocus),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.m).focusRequester(titleFocus),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
                     if (state.title.isNotBlank() && !state.busy) onSave()
                 }),
             )
-            Text("마감", style = MaterialTheme.typography.titleMedium)
+
+            SheetSection("마감")
             val today = DeadlineRules.date(state.now, state.zone)
             val chosenDate = state.localDeadline?.toLocalDate()
             val quickDates = listOf("오늘" to 0L, "내일" to 1L, "일주일 뒤" to 7L)
-            FlowRow {
+            ChipRow {
                 for ((label, days) in quickDates) {
                     FilterChip(
                         selected = chosenDate == today.plusDays(days),
@@ -124,91 +171,144 @@ fun EditorSheet(
                     selected = chosenDate != null && quickDates.none { chosenDate == today.plusDays(it.second) },
                     onClick = { keyboard?.hide(); onPicker(EditorPicker.DATE) },
                     label = { Text("날짜 선택") },
+                    leadingIcon = { Icon(Icons.Default.DateRange, null, Modifier.size(FilterChipDefaults.IconSize)) },
                 )
                 FilterChip(selected = state.dueAt == null, onClick = onClearDue, label = { Text("기한 미정") })
             }
             state.dueAt?.let { due ->
-                Row {
-                    TextButton(onClick = { keyboard?.hide(); onPicker(EditorPicker.DATE) }) {
-                        Text(DeadlineRules.dateLabel(DeadlineRules.date(due, state.zone)))
+                Surface(
+                    color = if (state.isPastDue) MaterialTheme.colorScheme.errorContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(horizontal = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { keyboard?.hide(); onPicker(EditorPicker.DATE) }) {
+                            Text(
+                                DeadlineRules.dateLabel(DeadlineRules.date(due, state.zone)),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        TextButton(onClick = { keyboard?.hide(); onPicker(EditorPicker.TIME) }) {
+                            Text(DeadlineRules.clockLabel(due, state.zone), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (state.isPastDue) {
+                            Text(
+                                "이미 지난 시각",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(end = Spacing.s),
+                            )
+                        }
                     }
-                    TextButton(onClick = { keyboard?.hide(); onPicker(EditorPicker.TIME) }) {
-                        Text(DeadlineRules.clockLabel(due, state.zone))
-                    }
-                }
-                if (state.isPastDue) {
-                    Text("이미 지난 시각", color = MaterialTheme.colorScheme.error)
                 }
             }
-            Text("제출 조건", style = MaterialTheme.typography.titleMedium)
-            FlowRow {
+
+            SheetSection("제출 조건")
+            ChipRow {
                 for (condition in commonConditions) {
                     FilterChip(condition in state.conditions, { onToggleCondition(condition) }, { Text(condition) })
                 }
                 for (condition in state.conditions.filterNot(commonConditions::contains)) {
-                    InputChip(true, { onToggleCondition(condition) }, { Text(condition) })
-                }
-            }
-            Row {
-                OutlinedTextField(
-                    value = state.conditionInput,
-                    onValueChange = onConditionInput,
-                    label = { Text("직접 입력") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onAddCondition() }),
-                )
-                TextButton(onClick = onAddCondition, enabled = state.conditionInput.isNotBlank()) { Text("추가") }
-            }
-
-            Text("마감 알림", style = MaterialTheme.typography.titleMedium)
-            FlowRow {
-                FilterChip(true, {}, { Text("하루 전") }, enabled = false)
-                for (minutes in commonReminders) {
-                    FilterChip(
-                        minutes in state.extraReminders,
-                        { onToggleReminder(minutes) },
-                        { Text(DeadlineRules.reminderLabel(minutes)) },
+                    InputChip(
+                        true, { onToggleCondition(condition) }, { Text(condition) },
+                        trailingIcon = { Icon(Icons.Default.Close, "삭제", Modifier.size(InputChipDefaults.IconSize)) },
                     )
                 }
-                for (minutes in state.extraReminders.filterNot(commonReminders::contains)) {
-                    InputChip(true, { onToggleReminder(minutes) }, { Text(DeadlineRules.reminderLabel(minutes)) })
-                }
             }
-            Row {
-                OutlinedTextField(
+            InlineAddField(
+                value = state.conditionInput,
+                onValueChange = onConditionInput,
+                label = "조건 직접 입력",
+                enabled = state.conditionInput.isNotBlank(),
+                onAdd = onAddCondition,
+            )
+
+            if (state.dueAt != null) {
+                SheetSection("마감 알림")
+                ChipRow {
+                    FilterChip(true, {}, { Text("하루 전") }, enabled = false)
+                    FilterChip(true, {}, { Text("정각") }, enabled = false)
+                    for (minutes in commonReminders) {
+                        FilterChip(
+                            minutes in state.extraReminders,
+                            { onToggleReminder(minutes) },
+                            { Text(DeadlineRules.reminderLabel(minutes)) },
+                        )
+                    }
+                    for (minutes in state.extraReminders.filterNot(commonReminders::contains)) {
+                        InputChip(
+                            true, { onToggleReminder(minutes) }, { Text(DeadlineRules.reminderLabel(minutes)) },
+                            trailingIcon = { Icon(Icons.Default.Close, "삭제", Modifier.size(InputChipDefaults.IconSize)) },
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    for (unit in ReminderUnit.entries) {
+                        FilterChip(
+                            state.reminderUnit == unit, { onReminderUnit(unit) }, { Text(unit.label) },
+                            modifier = Modifier.padding(end = Spacing.s),
+                        )
+                    }
+                }
+                InlineAddField(
                     value = state.reminderAmount,
                     onValueChange = onReminderAmount,
-                    label = { Text("숫자") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onAddReminder() }),
+                    label = "${state.reminderUnit.label} 전 알림 추가",
+                    enabled = state.customMinutes != null && !state.duplicateReminder,
+                    onAdd = onAddReminder,
+                    error = if (state.duplicateReminder) "이미 있는 알림" else null,
+                    keyboardType = KeyboardType.Number,
                 )
-                TextButton(onClick = onAddReminder, enabled = state.customMinutes != null && !state.duplicateReminder) {
-                    Text("추가")
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        val fallback = state.fallbackReminder
+                        for (reminder in state.reminders) {
+                            val color = if (reminder.isPast) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurface
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Notifications, null,
+                                    Modifier.size(16.dp),
+                                    tint = if (reminder.isPast) color else MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(Modifier.width(Spacing.s))
+                                Text(
+                                    DeadlineRules.deadlineLabel(reminder.at, state.zone),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = color,
+                                    textDecoration = if (reminder.isPast) TextDecoration.LineThrough else null,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                val note = when {
+                                    reminder.isPast -> "지남"
+                                    reminder.minutesBefore == fallback -> "자동 추가"
+                                    else -> DeadlineRules.reminderLabel(reminder.minutesBefore)
+                                }
+                                Text(
+                                    note,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            FlowRow {
-                for (unit in ReminderUnit.entries) {
-                    FilterChip(state.reminderUnit == unit, { onReminderUnit(unit) }, { Text(unit.label) })
-                }
-            }
-            if (state.duplicateReminder) Text("중복 알림")
-            for (reminder in state.reminders) {
-                val label = DeadlineRules.reminderLabel(reminder.minutesBefore)
-                val at = DeadlineRules.deadlineLabel(reminder.at, state.zone)
-                Text(if (reminder.isPast) "$label · $at · 지남" else "$label · $at")
-            }
-            state.error?.let { Text(it) }
-        }
-        Row {
-            Button(onClick = onSave, enabled = state.title.isNotBlank() && !state.busy) { Text("저장") }
-            if (state.taskId != null) {
-                TextButton(onClick = onDelete, enabled = !state.busy) { Text("삭제") }
+            state.error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        Button(
+            onClick = onSave,
+            enabled = state.title.isNotBlank() && !state.busy,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.l).height(52.dp),
+        ) { Text("저장", style = MaterialTheme.typography.titleMedium) }
     }
 
     when (state.picker) {
@@ -242,6 +342,49 @@ fun EditorSheet(
             dismissButton = { TextButton(onClick = onKeepEditing) { Text("시간 수정") } },
         )
     }
+}
+
+@Composable
+private fun SheetSection(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Spacing.m),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) { content() }
+}
+
+@Composable
+private fun InlineAddField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    enabled: Boolean,
+    onAdd: () -> Unit,
+    error: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { if (enabled) onAdd() }),
+        trailingIcon = {
+            IconButton(onClick = onAdd, enabled = enabled) { Icon(Icons.Default.Add, contentDescription = "추가") }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

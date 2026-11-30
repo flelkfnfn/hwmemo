@@ -23,8 +23,10 @@ import com.magammemo.app.ui.theme.MagamMemoTheme
 class MainActivity : ComponentActivity() {
     private var editorRequest by mutableStateOf<EditorRequest?>(null)
     private var permissions by mutableStateOf(AlertPermissions())
+    private var exactAlarmPrompt by mutableStateOf(false)
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshPermissions()
+        promptExactAlarmOnce()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,7 +42,12 @@ class MainActivity : ComponentActivity() {
                     editorRequest = editorRequest,
                     permissions = permissions,
                     onRequestHandled = { editorRequest = null },
-                    onTaskSaved = ::requestNotificationPermissionOnce,
+                    onTaskSaved = ::requestPermissionsOnce,
+                    exactAlarmPrompt = exactAlarmPrompt,
+                    onExactAlarmPrompt = { allow ->
+                        exactAlarmPrompt = false
+                        if (allow) fixExactAlarm()
+                    },
                     onFixNotifications = ::fixNotifications,
                     onFixExactAlarm = ::fixExactAlarm,
                 )
@@ -80,16 +87,31 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun requestNotificationPermissionOnce() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    /** 첫 저장 때 알림 권한을 묻고, 이어서 정확한 알림 권한을 한 번 안내한다. */
+    private fun requestPermissionsOnce() {
         val preferences = getSharedPreferences("permissions", MODE_PRIVATE)
-        if (preferences.getBoolean(NOTIFICATION_ASKED, false)) return
-        preferences.edit().putBoolean(NOTIFICATION_ASKED, true).apply()
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !preferences.getBoolean(NOTIFICATION_ASKED, false)
         ) {
-            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            preferences.edit().putBoolean(NOTIFICATION_ASKED, true).apply()
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                // 결과 콜백에서 정확한 알림 안내로 이어진다.
+                notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
         }
+        promptExactAlarmOnce()
+    }
+
+    /** Android 14부터 정확한 알림 권한이 기본으로 꺼져 있어 첫 저장 뒤 한 번 안내한다. */
+    private fun promptExactAlarmOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || magamApp.alarms.canScheduleExact()) return
+        val preferences = getSharedPreferences("permissions", MODE_PRIVATE)
+        if (preferences.getBoolean(EXACT_ALARM_ASKED, false)) return
+        preferences.edit().putBoolean(EXACT_ALARM_ASKED, true).apply()
+        exactAlarmPrompt = true
     }
 
     private fun fixNotifications() {
@@ -118,6 +140,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val NOTIFICATION_ASKED = "notification_requested"
+        const val EXACT_ALARM_ASKED = "exact_alarm_requested"
     }
 }
 

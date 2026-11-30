@@ -1,16 +1,18 @@
 package com.magammemo.app.ui.navigation
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -18,12 +20,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -36,6 +40,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.magammemo.app.EditorRequest
 import com.magammemo.app.data.TaskRepository
+import com.magammemo.app.domain.DeadlineRules
 import com.magammemo.app.ui.alerts.AlertPermissions
 import com.magammemo.app.ui.alerts.AlertsScreen
 import com.magammemo.app.ui.alerts.AlertsViewModel
@@ -56,6 +61,8 @@ fun AppNavHost(
     permissions: AlertPermissions,
     onRequestHandled: () -> Unit,
     onTaskSaved: () -> Unit,
+    exactAlarmPrompt: Boolean,
+    onExactAlarmPrompt: (allow: Boolean) -> Unit,
     onFixNotifications: () -> Unit,
     onFixExactAlarm: () -> Unit,
 ) {
@@ -70,6 +77,7 @@ fun AppNavHost(
     val editor: EditorViewModel = viewModel(factory = factory)
     val alerts: AlertsViewModel = viewModel(factory = factory)
     val alertsState by alerts.state.collectAsStateWithLifecycle()
+    val tasksState by tasks.state.collectAsStateWithLifecycle()
     val editorState by editor.state.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
@@ -91,48 +99,74 @@ fun AppNavHost(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(if (onTasks) "과제" else "알림") }) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(if (onTasks) "과제" else "알림", fontWeight = FontWeight.Bold)
+                        Text(
+                            DeadlineRules.dateLabel(DeadlineRules.date(tasksState.now, tasksState.zone)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (onTasks) {
+                ExtendedFloatingActionButton(
+                    onClick = { editor.open() },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("과제 추가") },
+                )
+            }
+        },
         bottomBar = {
-            Column {
-                if (onTasks) {
-                    Button(onClick = { editor.open() }, modifier = Modifier.fillMaxWidth()) { Text("과제 추가") }
-                }
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = onTasks,
-                        onClick = { nav.openTab(TASKS) },
-                        icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                        label = { Text("과제") },
-                    )
-                    NavigationBarItem(
-                        selected = !onTasks,
-                        onClick = { nav.openTab(ALERTS) },
-                        icon = {
-                            BadgedBox(badge = {
-                                when {
-                                    alertsState.todayCount > 0 -> Badge { Text(alertsState.todayCount.toString()) }
-                                    !permissions.allGranted -> Badge()
-                                }
-                            }) {
-                                Icon(Icons.Default.Notifications, contentDescription = null)
+            NavigationBar {
+                NavigationBarItem(
+                    selected = onTasks,
+                    onClick = { nav.openTab(TASKS) },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                    label = { Text("과제") },
+                )
+                NavigationBarItem(
+                    selected = !onTasks,
+                    onClick = { nav.openTab(ALERTS) },
+                    icon = {
+                        BadgedBox(badge = {
+                            when {
+                                alertsState.todayCount > 0 -> Badge { Text(alertsState.todayCount.toString()) }
+                                !permissions.allGranted -> Badge()
                             }
-                        },
-                        label = { Text("알림") },
-                    )
-                }
+                        }) {
+                            Icon(Icons.Default.Notifications, contentDescription = null)
+                        }
+                    },
+                    label = { Text("알림") },
+                )
             }
         },
     ) { padding ->
         NavHost(navController = nav, startDestination = TASKS, modifier = Modifier.padding(padding)) {
             composable(TASKS) {
-                val state by tasks.state.collectAsStateWithLifecycle()
-                TasksScreen(state, { editor.open(it) }, tasks::toggleDone, tasks::toggleCompletedSection)
+                TasksScreen(tasksState, { editor.open(it) }, tasks::toggleDone, tasks::toggleCompletedSection)
             }
             composable(ALERTS) {
                 AlertsScreen(alertsState, permissions, onFixNotifications, onFixExactAlarm, alerts::select)
             }
         }
+    }
+
+    if (exactAlarmPrompt) {
+        AlertDialog(
+            onDismissRequest = { onExactAlarmPrompt(false) },
+            title = { Text("정확한 알림 허용") },
+            text = { Text("허용하지 않으면 알림이 늦게 울릴 수 있음") },
+            confirmButton = { TextButton(onClick = { onExactAlarmPrompt(true) }) { Text("허용") } },
+            dismissButton = { TextButton(onClick = { onExactAlarmPrompt(false) }) { Text("나중에") } },
+        )
     }
 
     editorState?.let { state ->

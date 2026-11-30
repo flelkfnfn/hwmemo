@@ -47,7 +47,9 @@ data class EditorUiState(
     val isDirty get() = fields != baseline || conditionInput.isNotBlank()
     val isPastDue get() = dueAt != null && dueAt <= now
     val localDeadline get() = dueAt?.let { Instant.ofEpochMilli(it).atZone(zone) }
-    val reminders get() = DeadlineRules.reminders(dueAt, extraReminders, now)
+    /** 저장할 때 자동으로 더해질 알림. 남은 알림이 있으면 null. */
+    val fallbackReminder get() = DeadlineRules.fallbackReminder(dueAt, extraReminders, now)
+    val reminders get() = DeadlineRules.reminders(dueAt, extraReminders + listOfNotNull(fallbackReminder), now)
     val customMinutes: Int?
         get() = reminderAmount.toIntOrNull()?.let { it.toLong() * reminderUnit.minutes }
             ?.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt()

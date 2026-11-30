@@ -35,6 +35,11 @@ android {
     }
 }
 
+ksp {
+    // 스키마를 저장해 두어야 필드를 추가할 때 마이그레이션을 작성·검증할 수 있다.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

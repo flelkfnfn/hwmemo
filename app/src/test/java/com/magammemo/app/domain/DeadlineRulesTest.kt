@@ -59,9 +59,10 @@ class DeadlineRulesTest {
             now,
         )
 
-        assertEquals(listOf(1440, 180, 60, 30), reminders.map { it.minutesBefore })
-        assertEquals(listOf(true, true, true, false), reminders.map { it.isPast })
-        assertEquals(time("2026-11-29T10:30:00+09:00"), reminders.last().at)
+        assertEquals(listOf(1440, 180, 60, 30, 0), reminders.map { it.minutesBefore })
+        assertEquals(listOf(true, true, true, false, false), reminders.map { it.isPast })
+        assertEquals(time("2026-11-29T10:30:00+09:00"), reminders[3].at)
+        assertEquals(time("2026-11-29T11:00:00+09:00"), reminders.last().at)
         assertEquals(emptyList<Reminder>(), DeadlineRules.reminders(null, listOf(30), now))
     }
 
@@ -76,8 +77,34 @@ class DeadlineRulesTest {
         )
         val alerts = DeadlineRules.upcomingReminders(tasks, now)
 
-        assertEquals(listOf(4L, 1L), alerts.map { it.task.id })
-        assertEquals(listOf(30, 30), alerts.map { it.reminder.minutesBefore })
+        assertEquals(listOf(4L, 4L, 1L, 1L), alerts.map { it.task.id })
+        assertEquals(listOf(30, 0, 30, 0), alerts.map { it.reminder.minutesBefore })
+    }
+
+    @Test
+    fun fallbackReminderFillsInWhenNoReminderBeforeTheDeadlineRemains() {
+        val tonight = time("2026-11-29T23:59:00+09:00")
+        // 오늘 마감: 하루 전은 이미 지났으므로 3시간 전을 더한다.
+        assertEquals(180, DeadlineRules.fallbackReminder(tonight, emptyList(), now))
+        // 직접 고른 알림이 아직 남아 있으면 더하지 않는다.
+        assertNull(DeadlineRules.fallbackReminder(tonight, listOf(60), now))
+        // 마감까지 2시간이면 1시간 전, 15분이면 10분 전.
+        assertEquals(60, DeadlineRules.fallbackReminder(now + 120 * 60_000, emptyList(), now))
+        assertEquals(10, DeadlineRules.fallbackReminder(now + 15 * 60_000, emptyList(), now))
+        // 10분도 안 남았으면 정각 알림만 남는다.
+        assertNull(DeadlineRules.fallbackReminder(now + 5 * 60_000, emptyList(), now))
+        // 하루 전이 남아 있거나, 기한 미정·지난 마감이면 더하지 않는다.
+        assertNull(DeadlineRules.fallbackReminder(time("2026-12-01T10:00:00+09:00"), emptyList(), now))
+        assertNull(DeadlineRules.fallbackReminder(null, emptyList(), now))
+        assertNull(DeadlineRules.fallbackReminder(now - 1, emptyList(), now))
+    }
+
+    @Test
+    fun reminderLabelsCoverTheDueTime() {
+        assertEquals("정각", DeadlineRules.reminderLabel(0))
+        assertEquals("30분 전", DeadlineRules.reminderLabel(30))
+        assertEquals("3시간 전", DeadlineRules.reminderLabel(180))
+        assertEquals("1일 전", DeadlineRules.reminderLabel(1440))
     }
 
     private fun task(id: Long, dueAt: String?, doneAt: String? = null) = Task(

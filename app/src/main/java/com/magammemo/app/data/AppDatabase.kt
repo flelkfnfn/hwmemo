@@ -6,12 +6,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import org.json.JSONArray
 
-@Database(entities = [Task::class], version = 1, exportSchema = false)
+@Database(entities = [Task::class], version = 1, exportSchema = true)
 @TypeConverters(TaskConverters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao
@@ -19,6 +20,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "magam-memo.db")
+                .addMigrations(*MIGRATIONS)
                 .addCallback(object : Callback() {
                     // Database creation and sample inserts share the creation transaction.
                     override fun onCreate(db: SupportSQLiteDatabase) {
@@ -56,6 +58,12 @@ abstract class AppDatabase : RoomDatabase() {
                 .build()
     }
 }
+
+/**
+ * 버전 간 마이그레이션. 엔티티를 바꿀 때 version 을 올리고 여기에 Migration(이전, 다음)을 더한다.
+ * 빠뜨리면 기존 사용자의 앱이 시작할 때 종료되므로 destructive fallback 은 쓰지 않는다.
+ */
+internal val MIGRATIONS: Array<Migration> = arrayOf()
 
 private class Example(
     val title: String,
