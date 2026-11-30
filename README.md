@@ -2,6 +2,24 @@
 
 대학생이 과제 마감과 제출 조건을 기록하고 알림을 받는 Android 앱입니다. 화면은 기본 Material 3 컴포넌트로 구성되며 과제는 기기에 저장됩니다.
 
+## 다른 컴퓨터에서 이어서 작업하기
+
+1. 저장소를 내려받습니다. 경로에 한글이 없는 폴더를 권장합니다.
+
+   ```powershell
+   git clone https://github.com/flelkfnfn/hwmemo.git
+   ```
+
+2. 빌드 도구를 준비합니다. 가장 간단한 방법은 Android Studio를 설치하고 이 폴더를 여는 것입니다. JDK와 SDK가 함께 설치되고 `local.properties`가 자동으로 만들어집니다.
+   명령줄만 쓸 때는 JDK 17과 Android SDK(Platform 35, Build-Tools 34.0.0)를 설치하고, 프로젝트 루트에 `local.properties`를 직접 만듭니다.
+
+   ```properties
+   sdk.dir=C\:\\Users\\내사용자\\AppData\\Local\\Android\\Sdk
+   ```
+
+3. `local.properties`, 빌드 결과물, `.android-build` 폴더는 컴퓨터마다 다르므로 Git에 올라가지 않습니다.
+4. 작업을 시작하기 전에 `git pull`, 끝나면 `git add -A`, `git commit`, `git push` 순서로 두 컴퓨터를 맞춥니다.
+
 ## 빌드와 설치
 
 JDK 17, Android SDK Platform 35, Build-Tools 34.0.0이 필요합니다. JDK 경로는 `JAVA_HOME`에, SDK 경로는 `ANDROID_HOME` 또는 `local.properties`의 `sdk.dir`에 설정합니다.
