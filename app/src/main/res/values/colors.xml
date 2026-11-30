@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 임시 아이콘 색. 디자인 작업 때 교체 -->
+    <color name="ic_launcher_background">#04764C</color>
+</resources>
