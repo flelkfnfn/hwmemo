@@ -107,6 +107,25 @@ class DeadlineRulesTest {
         assertEquals("1일 전", DeadlineRules.reminderLabel(1440))
     }
 
+    @Test
+    fun whenLabelUsesWordsForNearbyDays() {
+        assertEquals("오늘 23:59", DeadlineRules.whenLabel(time("2026-11-29T23:59:00+09:00"), now, zone))
+        assertEquals("내일 18:00", DeadlineRules.whenLabel(time("2026-11-30T18:00:00+09:00"), now, zone))
+        assertEquals("어제 09:00", DeadlineRules.whenLabel(time("2026-11-28T09:00:00+09:00"), now, zone))
+        assertEquals("12월 2일 (수) 09:00", DeadlineRules.whenLabel(time("2026-12-02T09:00:00+09:00"), now, zone))
+        assertEquals("기한 미정", DeadlineRules.whenLabel(null, now, zone))
+    }
+
+    @Test
+    fun urgencyMatchesTheWebMvpBadgeTones() {
+        assertEquals(Urgency.TODAY, DeadlineRules.urgency(task(1, "2026-11-29T23:59:00+09:00"), now, zone))
+        assertEquals(Urgency.SOON, DeadlineRules.urgency(task(2, "2026-12-02T23:59:00+09:00"), now, zone))
+        assertEquals(Urgency.LATER, DeadlineRules.urgency(task(3, "2026-12-03T00:00:00+09:00"), now, zone))
+        assertEquals(Urgency.OVERDUE, DeadlineRules.urgency(task(4, "2026-11-29T09:00:00+09:00"), now, zone))
+        assertEquals(Urgency.UNDATED, DeadlineRules.urgency(task(5, null), now, zone))
+        assertEquals(Urgency.DONE, DeadlineRules.urgency(task(6, null, "2026-11-29T08:00:00+09:00"), now, zone))
+    }
+
     private fun task(id: Long, dueAt: String?, doneAt: String? = null) = Task(
         id = id,
         title = "과제",

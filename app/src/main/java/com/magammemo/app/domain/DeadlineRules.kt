@@ -65,7 +65,7 @@ object DeadlineRules {
             due < now -> Urgency.OVERDUE
             else -> when (ChronoUnit.DAYS.between(date(now, zone), date(due, zone))) {
                 0L -> Urgency.TODAY
-                1L, 2L -> Urgency.SOON
+                1L, 2L, 3L -> Urgency.SOON
                 else -> Urgency.LATER
             }
         }
@@ -112,6 +112,20 @@ object DeadlineRules {
 
     fun clockLabel(at: Long, zone: ZoneId): String =
         timeFormat.format(Instant.ofEpochMilli(at).atZone(zone))
+
+    /** "오늘 23:59", "내일 18:00", "12월 3일 (목) 09:00" 처럼 가까운 날은 말로 쓴다. */
+    fun whenLabel(at: Long?, now: Long, zone: ZoneId): String {
+        if (at == null) return "기한 미정"
+        val day = date(at, zone)
+        val today = date(now, zone)
+        val word = when (ChronoUnit.DAYS.between(today, day)) {
+            0L -> "오늘"
+            1L -> "내일"
+            -1L -> "어제"
+            else -> dateFormat.format(day)
+        }
+        return "$word ${clockLabel(at, zone)}"
+    }
 
     fun deadlineLabel(at: Long?, zone: ZoneId): String =
         if (at == null) "기한 미정" else deadlineFormat.format(Instant.ofEpochMilli(at).atZone(zone))

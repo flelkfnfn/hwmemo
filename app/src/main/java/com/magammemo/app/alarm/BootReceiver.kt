@@ -16,6 +16,7 @@ class BootReceiver : BroadcastReceiver() {
             -> runAsync(context) {
                 repository.reschedule()
                 alarms.scheduleMidnightRefresh()
+                quickAdd.update(repository.readAll())
             }
         }
     }

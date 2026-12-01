@@ -3,11 +3,13 @@ package com.magammemo.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,17 +26,24 @@ class MainActivity : ComponentActivity() {
     private var editorRequest by mutableStateOf<EditorRequest?>(null)
     private var permissions by mutableStateOf(AlertPermissions())
     private var exactAlarmPrompt by mutableStateOf(false)
+    private var quickAddPinned by mutableStateOf(false)
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshPermissions()
+        magamApp.refreshQuickAdd()
         promptExactAlarmOnce()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // 앱은 항상 라이트 테마라 시스템이 다크 모드여도 상태 표시줄 아이콘을 어둡게 둔다.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
+        )
         takeEditorRequest(intent)
         magamApp.ensureScheduled()
         refreshPermissions()
+        quickAddPinned = magamApp.quickAdd.enabled
         setContent {
             MagamMemoTheme {
                 AppNavHost(
@@ -50,6 +59,8 @@ class MainActivity : ComponentActivity() {
                     },
                     onFixNotifications = ::fixNotifications,
                     onFixExactAlarm = ::fixExactAlarm,
+                    quickAddPinned = quickAddPinned,
+                    onQuickAddPinned = ::pinQuickAdd,
                 )
             }
         }
@@ -59,6 +70,15 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // 설정 화면에서 돌아왔을 때 바뀐 권한을 반영한다.
         refreshPermissions()
+        magamApp.refreshQuickAdd()
+    }
+
+    /** 잠금화면 상시 알림 켜기/끄기. 알림 권한이 없으면 켜면서 권한도 요청한다. */
+    private fun pinQuickAdd(pinned: Boolean) {
+        magamApp.quickAdd.enabled = pinned
+        quickAddPinned = pinned
+        magamApp.refreshQuickAdd()
+        if (pinned && !permissions.notifications) fixNotifications()
     }
 
     override fun onNewIntent(intent: Intent) {

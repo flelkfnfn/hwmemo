@@ -1,33 +1,46 @@
 package com.magammemo.app.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -40,7 +53,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.magammemo.app.EditorRequest
 import com.magammemo.app.data.TaskRepository
-import com.magammemo.app.domain.DeadlineRules
 import com.magammemo.app.ui.alerts.AlertPermissions
 import com.magammemo.app.ui.alerts.AlertsScreen
 import com.magammemo.app.ui.alerts.AlertsViewModel
@@ -48,6 +60,8 @@ import com.magammemo.app.ui.editor.EditorSheet
 import com.magammemo.app.ui.editor.EditorViewModel
 import com.magammemo.app.ui.tasks.TasksScreen
 import com.magammemo.app.ui.tasks.TasksViewModel
+import com.magammemo.app.ui.theme.Brand
+import com.magammemo.app.ui.theme.Spacing
 import kotlinx.coroutines.flow.collectLatest
 
 private const val TASKS = "tasks"
@@ -65,6 +79,8 @@ fun AppNavHost(
     onExactAlarmPrompt: (allow: Boolean) -> Unit,
     onFixNotifications: () -> Unit,
     onFixExactAlarm: () -> Unit,
+    quickAddPinned: Boolean,
+    onQuickAddPinned: (Boolean) -> Unit,
 ) {
     val factory = remember(repository) {
         viewModelFactory {
@@ -99,53 +115,73 @@ fun AppNavHost(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(if (onTasks) "과제" else "알림", fontWeight = FontWeight.Bold)
-                        Text(
-                            DeadlineRules.dateLabel(DeadlineRules.date(tasksState.now, tasksState.zone)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (onTasks) {
-                ExtendedFloatingActionButton(
-                    onClick = { editor.open() },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("과제 추가") },
+        containerColor = Brand.white,
+        contentWindowInsets = WindowInsets.statusBars,
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                Snackbar(
+                    data,
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = Brand.textStrong,
+                    contentColor = Brand.white,
+                    actionColor = Brand.greenWeak,
+                    dismissActionContentColor = Brand.textAlternative,
                 )
             }
         },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = onTasks,
-                    onClick = { nav.openTab(TASKS) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                    label = { Text("과제") },
-                )
-                NavigationBarItem(
-                    selected = !onTasks,
-                    onClick = { nav.openTab(ALERTS) },
-                    icon = {
-                        BadgedBox(badge = {
-                            when {
-                                alertsState.todayCount > 0 -> Badge { Text(alertsState.todayCount.toString()) }
-                                !permissions.allGranted -> Badge()
+            Column(Modifier.background(Brand.white)) {
+                if (onTasks) {
+                    // 웹 MVP와 같이 목록 아래에 고정된 진한 녹색 버튼
+                    Button(
+                        onClick = { editor.open() },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Brand.greenStrong, contentColor = Brand.white),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = Spacing.page, end = Spacing.page, top = Spacing.s, bottom = Spacing.m)
+                            .height(56.dp),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(Spacing.xs))
+                        Text("과제 추가", style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                    }
+                }
+                HorizontalDivider(color = Brand.lineStrong)
+                NavigationBar(containerColor = Brand.white, tonalElevation = 0.dp) {
+                    val itemColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Brand.greenStrong,
+                        selectedTextColor = Brand.textStrong,
+                        indicatorColor = Brand.greenBg,
+                        unselectedIconColor = Brand.textNeutral,
+                        unselectedTextColor = Brand.textNeutral,
+                    )
+                    NavigationBarItem(
+                        selected = onTasks,
+                        onClick = { nav.openTab(TASKS) },
+                        icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                        label = { Text("과제", fontWeight = FontWeight.Bold) },
+                        colors = itemColors,
+                    )
+                    NavigationBarItem(
+                        selected = !onTasks,
+                        onClick = { nav.openTab(ALERTS) },
+                        icon = {
+                            BadgedBox(badge = {
+                                when {
+                                    alertsState.todayCount > 0 -> Badge(containerColor = Brand.greenStrong, contentColor = Brand.white) {
+                                        Text(alertsState.todayCount.toString())
+                                    }
+                                    !permissions.allGranted -> Badge(containerColor = Brand.redStrong)
+                                }
+                            }) {
+                                Icon(Icons.Default.Notifications, contentDescription = null)
                             }
-                        }) {
-                            Icon(Icons.Default.Notifications, contentDescription = null)
-                        }
-                    },
-                    label = { Text("알림") },
-                )
+                        },
+                        label = { Text("알림", fontWeight = FontWeight.Bold) },
+                        colors = itemColors,
+                    )
+                }
             }
         },
     ) { padding ->
@@ -154,7 +190,10 @@ fun AppNavHost(
                 TasksScreen(tasksState, { editor.open(it) }, tasks::toggleDone, tasks::toggleCompletedSection)
             }
             composable(ALERTS) {
-                AlertsScreen(alertsState, permissions, onFixNotifications, onFixExactAlarm, alerts::select)
+                AlertsScreen(
+                    alertsState, permissions, onFixNotifications, onFixExactAlarm, alerts::select,
+                    quickAddPinned, onQuickAddPinned,
+                )
             }
         }
     }
@@ -162,8 +201,9 @@ fun AppNavHost(
     if (exactAlarmPrompt) {
         AlertDialog(
             onDismissRequest = { onExactAlarmPrompt(false) },
-            title = { Text("정확한 알림 허용") },
-            text = { Text("허용하지 않으면 알림이 늦게 울릴 수 있음") },
+            containerColor = Brand.white,
+            title = { Text("정확한 시각에 알림 받기", fontWeight = FontWeight.Bold) },
+            text = { Text("허용하지 않으면 마감 알림이 몇 분 늦게 울릴 수 있습니다.") },
             confirmButton = { TextButton(onClick = { onExactAlarmPrompt(true) }) { Text("허용") } },
             dismissButton = { TextButton(onClick = { onExactAlarmPrompt(false) }) { Text("나중에") } },
         )

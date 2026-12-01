@@ -2,4 +2,8 @@
 <resources>
     <!-- 앱 시작 직후 Compose가 그려지기 전 창 배경. 실제 색은 MagamMemoTheme에서 정한다. -->
     <style name="Theme.MagamMemo" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <!-- 잠금화면 빠른 추가 창. 잠금화면을 가리려면 불투명 창이어야 해서 어두운 단색 배경을 쓴다. -->
+    <style name="Theme.MagamMemo.QuickAdd" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/quick_add_backdrop</item>
+    </style>
 </resources>

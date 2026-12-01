@@ -31,6 +31,36 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- 잠금화면 위에서 새 과제만 입력하는 창. 앱 서랍의 "과제 추가" 아이콘이기도 해서
+             삼성 잠금화면 좌우 하단 바로가기로 고를 수 있다. -->
+        <activity
+            android:name=".quickadd.QuickAddActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:icon="@mipmap/ic_launcher_add"
+            android:label="@string/add_task"
+            android:launchMode="singleTask"
+            android:roundIcon="@mipmap/ic_launcher_add"
+            android:taskAffinity="com.magammemo.app.quickadd"
+            android:theme="@style/Theme.MagamMemo.QuickAdd"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".quickadd.QuickAddTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_add"
+            android:label="@string/add_task"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
         <receiver android:name=".alarm.BootReceiver" android:exported="false">
             <intent-filter>

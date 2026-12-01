@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 임시 아이콘 색. 디자인 작업 때 교체 -->
-    <color name="ic_launcher_background">#04764C</color>
+    <!-- 브랜드 진한 녹색 (웹 MVP의 green-strong 토큰). 아이콘 배경과 알림 강조색 -->
+    <color name="brand_green">#05764C</color>
+    <color name="ic_launcher_background">@color/brand_green</color>
+    <!-- 잠금화면 빠른 추가 창의 뒷배경 (입력 시트 뒤를 어둡게) -->
+    <color name="quick_add_backdrop">#FF1E2022</color>
 </resources>

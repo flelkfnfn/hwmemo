@@ -31,6 +31,7 @@ class AlarmReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_REFRESH_WIDGET) {
             runAsync(context) {
                 DeadlineWidget().updateAll(context)
+                quickAdd.update(repository.readAll())
                 alarms.scheduleMidnightRefresh()
             }
             return
@@ -47,6 +48,8 @@ class AlarmReceiver : BroadcastReceiver() {
                     repository.withCurrentReminder(id, minutes, at) { task ->
                         notify(context, task, minutes)
                     }
+                    // 정각 알림 뒤에는 상시 알림의 "다음 마감"이 바뀐다.
+                    quickAdd.update(repository.readAll())
                 }
             }
         }
@@ -68,6 +71,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val detail = DeadlineRules.taskDetails(task, ZoneId.systemDefault())
         val notification = NotificationCompat.Builder(context, AlarmScheduler.CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_notify)
+            .setColor(ContextCompat.getColor(context, R.color.brand_green))
             .setContentTitle(DeadlineRules.reminderTitle(task, minutes))
             .setContentText(detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
