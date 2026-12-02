@@ -3,4 +3,5 @@
     <string name="add_task">과제 추가</string>
     <string name="reminders">마감 알림</string>
     <string name="mark_done">제출 완료</string>
+    <string name="capture_label">마감메모에 추가</string>
 </resources>

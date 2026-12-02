@@ -3,6 +3,7 @@ package com.magammemo.app.ui.editor
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.magammemo.app.capture.CapturedText
 import com.magammemo.app.data.TaskChange
 import com.magammemo.app.data.TaskRepository
 import com.magammemo.app.ui.minuteClock
@@ -24,11 +25,15 @@ class EditorViewModel(private val repository: TaskRepository) : ViewModel() {
         current?.copy(now = now, zone = ZoneId.systemDefault())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun open(taskId: Long? = null) {
+    fun open(taskId: Long? = null, prefill: CapturedText? = null) {
         if (draft.value?.busy == true) return
         load?.cancel()
         if (taskId == null) {
-            draft.value = EditorUiState()
+            // 다른 앱에서 받아온 글이 있으면 제목과 조건 입력칸에 미리 채운다 (기준값은 빈 값이라 닫을 때 확인함).
+            draft.value = EditorUiState(
+                title = prefill?.title.orEmpty(),
+                conditionInput = prefill?.detail.orEmpty(),
+            )
             return
         }
         draft.value = null
