@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.magammemo.app.capture.CapturedText
 import com.magammemo.app.ui.alerts.AlertPermissions
 import com.magammemo.app.ui.navigation.AppNavHost
 import com.magammemo.app.ui.theme.MagamMemoTheme
@@ -96,7 +97,15 @@ class MainActivity : ComponentActivity() {
         } else {
             path.toLongOrNull()?.takeIf { it > 0 } ?: return
         }
-        editorRequest = EditorRequest(id)
+        // 공유·텍스트 선택 메뉴에서 온 경우 받아온 글을 새 과제 입력창에 미리 채운다.
+        val prefill = if (id == null) {
+            intent.getStringExtra(TaskLinks.EXTRA_PREFILL_TITLE)?.takeIf { it.isNotBlank() }?.let { title ->
+                CapturedText(title, intent.getStringExtra(TaskLinks.EXTRA_PREFILL_DETAIL).orEmpty())
+            }
+        } else {
+            null
+        }
+        editorRequest = EditorRequest(id, prefill)
         setIntent(Intent(this, MainActivity::class.java))
     }
 
@@ -164,4 +173,4 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-class EditorRequest(val taskId: Long?)
+class EditorRequest(val taskId: Long?, val prefill: CapturedText? = null)

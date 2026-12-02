@@ -52,6 +52,7 @@ APK는 `app/build/outputs/apk/debug/app-debug.apk`에 생성됩니다. Android 8
 | `alarm/AlarmScheduler.kt`, `AlarmReceiver.kt`, `BootReceiver.kt` | 알림 예약, 시스템 알림과 완료 액션, 재부팅 복구 |
 | `widget/DeadlineWidget.kt`, `DeadlineWidgetReceiver.kt` | Glance 홈 화면 위젯 |
 | `quickadd/QuickAddActivity.kt`, `QuickAddNotifier.kt`, `QuickAddTileService.kt` | 잠금화면에서 잠금을 풀지 않고 새 과제를 적는 창, 상시 알림, 빠른 설정 타일 |
+| `capture/CaptureActivity.kt`, `CapturedText.kt` | 카톡 등에서 공유하거나 글자를 선택해 "마감메모에 추가"를 누르면 첫 줄은 제목, 나머지는 조건 칸에 채워 입력창을 연다 |
 | `AndroidManifest.xml`, `res/xml/shortcuts.xml`, `res/xml/deadline_widget_info.xml`, `res/values/strings.xml` | 앱 구성과 바로가기·위젯 리소스 |
 | `gradlew`, `gradlew.bat`, `gradle/wrapper/`, `gradle/libs.versions.toml`, `build.gradle.kts`, `app/build.gradle.kts` | Gradle Wrapper와 의존성 |
 

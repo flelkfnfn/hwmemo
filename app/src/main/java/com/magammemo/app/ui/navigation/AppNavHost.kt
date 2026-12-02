@@ -103,7 +103,7 @@ fun AppNavHost(
     LaunchedEffect(editorRequest) {
         if (editorRequest != null) {
             nav.openTab(TASKS)
-            editor.open(editorRequest.taskId)
+            editor.open(editorRequest.taskId, editorRequest.prefill)
             onRequestHandled()
         }
     }
